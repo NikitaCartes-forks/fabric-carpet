@@ -9,6 +9,7 @@ import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.item.DyeColor;
 
 import static net.minecraft.commands.Commands.literal;
@@ -24,7 +25,7 @@ public class CounterCommand
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext commandBuildContext)
     {
         LiteralArgumentBuilder<CommandSourceStack> commandBuilder = literal("counter")
-                .requires(Permissions.require("carpet.counter", 2))
+                .requires(Permissions.require("carpet.counter", PermissionLevel.GAMEMASTERS))
                 .requires(c -> CarpetSettings.hopperCounters)
                 .executes(c -> listAllCounters(c.getSource(), false))
                 .then(literal("reset")

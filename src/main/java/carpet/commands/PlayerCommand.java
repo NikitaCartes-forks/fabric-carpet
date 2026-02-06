@@ -33,6 +33,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.OldUsersConverter;
 import net.minecraft.server.players.PlayerList;
@@ -44,9 +45,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
 
-import java.io.BufferedReader;
-import java.io.FileReader;
-import java.io.IOException;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -64,7 +62,7 @@ public class PlayerCommand
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext commandBuildContext)
     {
         LiteralArgumentBuilder<CommandSourceStack> command = literal("player")
-                .requires(Permissions.require("carpet.player.root", 2))
+                .requires(Permissions.require("carpet.player.root", PermissionLevel.GAMEMASTERS))
                 .requires((player) -> CommandHelper.canUseCommand(player, CarpetSettings.commandPlayer))
                 .then(argument("player", StringArgumentType.word())
                         .suggests((c, b) -> suggest(getPlayerSuggestions(c.getSource()), b))
@@ -113,18 +111,18 @@ public class PlayerCommand
                                 .then(literal("right").executes(manipulation(ap -> ap.setStrafing(-1))))
                         ).then(literal("spawn").executes(PlayerCommand::spawn)
                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
-                                .then(literal("in").requires(Permissions.require("carpet.player.in", Commands.LEVEL_GAMEMASTERS))
+                                .then(literal("in").requires(Permissions.require("carpet.player.in", PermissionLevel.GAMEMASTERS))
                                         .then(argument("gamemode", GameModeArgument.gameMode()).executes(PlayerCommand::spawn)
                                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))))
-                                .then(literal("at").requires(Permissions.require("carpet.player.at", Commands.LEVEL_GAMEMASTERS))
+                                .then(literal("at").requires(Permissions.require("carpet.player.at", PermissionLevel.GAMEMASTERS))
                                         .then(argument("position", Vec3Argument.vec3()).executes(PlayerCommand::spawn)
                                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
                                         .then(literal("facing").then(argument("direction", RotationArgument.rotation()).executes(PlayerCommand::spawn)
                                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
-                                                .then(literal("in").requires(Permissions.require("carpet.player.in", Commands.LEVEL_GAMEMASTERS))
-                                                        .then(argument("dimension", DimensionArgument.dimension()).requires(Permissions.require("carpet.player.at", 2)).executes(PlayerCommand::spawn)
+                                                .then(literal("in").requires(Permissions.require("carpet.player.in", PermissionLevel.GAMEMASTERS))
+                                                        .then(argument("dimension", DimensionArgument.dimension()).requires(Permissions.require("carpet.player.at", PermissionLevel.GAMEMASTERS)).executes(PlayerCommand::spawn)
                                                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
-                                                        .then(literal("in").requires(Permissions.require("carpet.player.in", Commands.LEVEL_GAMEMASTERS))
+                                                        .then(literal("in").requires(Permissions.require("carpet.player.in", PermissionLevel.GAMEMASTERS))
                                                                 .then(argument("gamemode", GameModeArgument.gameMode())
                                                                 .executes(PlayerCommand::spawn)
                                                                         .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
@@ -194,10 +192,10 @@ public class PlayerCommand
             }
         }
 
-        String playerName = context.getSource().getPlayer().getGameProfile().getName();
-        if (canManipulate(playerName, player.getGameProfile().getName())) return false;
+        String playerName = sender.nameAndId().name();
+        if (canManipulate(playerName, player.nameAndId().name())) return false;
 
-        if (!Permissions.check(context.getSource(), "carpet.ignorePrivateBot", 2)) {
+        if (!Permissions.check(context.getSource(), "carpet.ignorePrivateBot", PermissionLevel.GAMEMASTERS)) {
             Messenger.m(context.getSource(), "r Only the summoner can manipulate private bots");
             return true;
         }
@@ -272,13 +270,13 @@ public class PlayerCommand
             return false;
         }
 
-        String summonerName = context.getSource().getPlayer().getGameProfile().getName();
+        String summonerName = context.getSource().getPlayer().nameAndId().name();
 
-        if (!Permissions.check(source, "carpet.ignoreGlobalBotCap", 2) && isCapReached()) {
+        if (!Permissions.check(source, "carpet.ignoreGlobalBotCap", PermissionLevel.GAMEMASTERS) && isCapReached()) {
             Messenger.m(source, "r You can't spawn more than ", "rb " + CarpetSettings.maxPlayerBotGlobalCap + " ", "r players globally");
             return true;
         }
-        if (!Permissions.check(source, "carpet.unlimitedBots", 2) && isCapReachedFor(summonerName, Options.get(source, "carpet.maxPlayerBotCap", CarpetSettings.maxPlayerBotCap, Integer::parseInt))) {
+        if (!Permissions.check(source, "carpet.unlimitedBots", PermissionLevel.GAMEMASTERS) && isCapReachedFor(summonerName, Options.get(source, "carpet.maxPlayerBotCap", CarpetSettings.maxPlayerBotCap, Integer::parseInt))) {
             Messenger.m(source, "r You can't spawn more than ", "rb " + CarpetSettings.maxPlayerBotCap + " ", "r players");
             return true;
         }
@@ -371,7 +369,7 @@ public class PlayerCommand
                     "Turn the server offline or the allowSpawningOfflinePlayers on to spawn non-existing players");
             return 0;
         };
-        increment(source.isPlayer() ? source.getPlayer().getGameProfile().getName() : null, playerName, privateBot);
+        increment(source.isPlayer() ? source.getPlayer().nameAndId().name() : null, playerName, privateBot);
         return 1;
     }
 

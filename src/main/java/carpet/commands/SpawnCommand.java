@@ -25,6 +25,7 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.ServerTickRateManager;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -43,7 +44,7 @@ public class SpawnCommand
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext commandBuildContext)
     {
         LiteralArgumentBuilder<CommandSourceStack> literalargumentbuilder = literal("spawn").
-                requires(Permissions.require("carpet.spawn", 2)).
+                requires(Permissions.require("carpet.spawn", PermissionLevel.GAMEMASTERS)).
                 requires((player) -> CommandHelper.canUseCommand(player, CarpetSettings.commandSpawn));
 
         literalargumentbuilder.
