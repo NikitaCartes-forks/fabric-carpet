@@ -22,6 +22,7 @@ import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.GameModeArgument;
 import net.minecraft.commands.arguments.coordinates.RotationArgument;
@@ -32,12 +33,16 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.server.players.OldUsersConverter;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.*;
 
 import java.io.BufferedReader;
 import java.io.FileReader;
@@ -108,18 +113,18 @@ public class PlayerCommand
                                 .then(literal("right").executes(manipulation(ap -> ap.setStrafing(-1))))
                         ).then(literal("spawn").executes(PlayerCommand::spawn)
                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
-                                .then(literal("in").requires(Permissions.require("carpet.player.in", 2))
+                                .then(literal("in").requires(Permissions.require("carpet.player.in", Commands.LEVEL_GAMEMASTERS))
                                         .then(argument("gamemode", GameModeArgument.gameMode()).executes(PlayerCommand::spawn)
                                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))))
-                                .then(literal("at").requires(Permissions.require("carpet.player.at", 2))
+                                .then(literal("at").requires(Permissions.require("carpet.player.at", Commands.LEVEL_GAMEMASTERS))
                                         .then(argument("position", Vec3Argument.vec3()).executes(PlayerCommand::spawn)
                                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
                                         .then(literal("facing").then(argument("direction", RotationArgument.rotation()).executes(PlayerCommand::spawn)
                                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
-                                                .then(literal("in").requires(Permissions.require("carpet.player.in", 2))
+                                                .then(literal("in").requires(Permissions.require("carpet.player.in", Commands.LEVEL_GAMEMASTERS))
                                                         .then(argument("dimension", DimensionArgument.dimension()).requires(Permissions.require("carpet.player.at", 2)).executes(PlayerCommand::spawn)
                                                                 .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
-                                                        .then(literal("in").requires(Permissions.require("carpet.player.in", 2))
+                                                        .then(literal("in").requires(Permissions.require("carpet.player.in", Commands.LEVEL_GAMEMASTERS))
                                                                 .then(argument("gamemode", GameModeArgument.gameMode())
                                                                 .executes(PlayerCommand::spawn)
                                                                         .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
@@ -180,7 +185,7 @@ public class PlayerCommand
             return false;
         }
 
-        if (!source.getServer().getPlayerList().isOp(sender.getGameProfile()))
+        if (!source.getServer().getPlayerList().isOp(sender.nameAndId()))
         {
             if (sender != player && !(player instanceof EntityPlayerMPFake))
             {
@@ -215,12 +220,30 @@ public class PlayerCommand
         MinecraftServer server = context.getSource().getServer();
         PlayerList manager = server.getPlayerList();
 
+        if (EntityPlayerMPFake.isSpawningPlayer(playerName))
+        {
+            Messenger.m(context.getSource(), "r Player ", "rb " + playerName, "r  is currently logging on");
+            return true;
+        }
         if (manager.getPlayerByName(playerName) != null)
         {
             Messenger.m(context.getSource(), "r Player ", "rb " + playerName, "r  is already logged on");
             return true;
         }
-        GameProfile profile = server.getProfileCache().get(playerName).orElse(null);
+        UUID uuid = OldUsersConverter.convertMobOwnerIfNecessary(server, playerName);
+        if (uuid == null)
+        {
+            if (!CarpetSettings.allowSpawningOfflinePlayers)
+            {
+                Messenger.m(context.getSource(), "r Player "+playerName+" is either banned by Mojang, or auth servers are down. " +
+                        "Banned players can only be summoned in Singleplayer and in servers in off-line mode.");
+                return true;
+            } else {
+                uuid = UUIDUtil.createOfflinePlayerUUID(playerName);
+            }
+        }
+        //GameProfile profile = new GameProfile(uuid, playerName);
+        NameAndId profile = server.services().nameToIdCache().get(uuid).orElse(null);
         if (profile == null)
         {
             if (!CarpetSettings.allowSpawningOfflinePlayers)
@@ -229,7 +252,7 @@ public class PlayerCommand
                         "Banned players can only be summoned in Singleplayer and in servers in off-line mode.");
                 return true;
             } else {
-                profile = new GameProfile(UUIDUtil.createOfflinePlayerUUID(playerName), playerName);
+                profile = new NameAndId(UUIDUtil.createOfflinePlayerUUID(playerName), playerName);
             }
         }
         if (manager.getBans().isBanned(profile))
@@ -237,7 +260,7 @@ public class PlayerCommand
             Messenger.m(context.getSource(), "r Player ", "rb " + playerName, "r  is banned on this server");
             return true;
         }
-        if (manager.isUsingWhitelist() && manager.isWhiteListed(profile) && !context.getSource().hasPermission(2))
+        if (manager.isUsingWhitelist() && manager.isWhiteListed(profile) && !Commands.LEVEL_GAMEMASTERS.check(context.getSource().permissions()))
         {
             Messenger.m(context.getSource(), "r Whitelisted players can only be spawned by operators");
             return true;
@@ -266,7 +289,8 @@ public class PlayerCommand
     private static int kill(CommandContext<CommandSourceStack> context)
     {
         if (cantReMove(context)) return 0;
-        getPlayer(context).kill();
+        ServerPlayer player = getPlayer(context);
+        player.kill(player.level());
         return 1;
     }
 
@@ -379,12 +403,12 @@ public class PlayerCommand
             Messenger.m(context.getSource(), "r Cannot shadow fake players");
             return 0;
         }
-        if (player.getServer().isSingleplayerOwner(player.getGameProfile())) {
+        if (player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
             Messenger.m(context.getSource(), "r Cannot shadow single-player server owner");
             return 0;
         }
 
-        EntityPlayerMPFake.createShadow(player.server, player);
+        EntityPlayerMPFake.createShadow(player.level().getServer(), player);
         return 1;
     }
 }
