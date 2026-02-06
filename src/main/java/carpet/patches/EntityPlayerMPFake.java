@@ -2,6 +2,7 @@ package carpet.patches;
 
 import carpet.CarpetSettings;
 import com.mojang.authlib.GameProfile;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.DisconnectionDetails;
@@ -39,6 +40,8 @@ import carpet.utils.Messenger;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
+import static carpet.BotCapStorage.decrement;
+
 @SuppressWarnings("EntityConstructor")
 public class EntityPlayerMPFake extends ServerPlayer
 {
@@ -51,6 +54,7 @@ public class EntityPlayerMPFake extends ServerPlayer
         //prolly half of that crap is not necessary, but it works
         ServerLevel worldIn = server.getLevel(dimensionId);
         GameProfileCache.setUsesAuthentication(false);
+
         GameProfile gameprofile;
         try {
             gameprofile = server.getProfileCache().get(username).orElse(null); //findByName  .orElse(null)
@@ -147,7 +151,6 @@ public class EntityPlayerMPFake extends ServerPlayer
     public void kill(Component reason)
     {
         shakeOff();
-
         if (reason.getContents() instanceof TranslatableContents text && text.getKey().equals("multiplayer.disconnect.duplicate_login")) {
             this.connection.onDisconnect(new DisconnectionDetails(reason));
         } else {
@@ -155,6 +158,8 @@ public class EntityPlayerMPFake extends ServerPlayer
                 this.connection.onDisconnect(new DisconnectionDetails(reason));
             }));
         }
+        decrement(getGameProfile().getName());
+        ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(this.connection, this.server);
     }
 
     @Override

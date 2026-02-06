@@ -45,6 +45,7 @@ import carpet.utils.CommandHelper;
 import carpet.utils.Messenger;
 import carpet.utils.TranslationKeys;
 import carpet.utils.Translations;
+import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandBuildContext;
@@ -601,8 +602,9 @@ public class SettingsManager {
             return;
         }
 
-        LiteralArgumentBuilder<CommandSourceStack> literalargumentbuilder = literal(identifier).requires((player) ->
-                CommandHelper.canUseCommand(player, CarpetSettings.carpetCommandPermissionLevel) && !locked());
+        LiteralArgumentBuilder<CommandSourceStack> literalargumentbuilder = literal(identifier).
+                requires(Permissions.require("carpet.carpet", 2)).
+                requires((player) -> CommandHelper.canUseCommand(player, CarpetSettings.carpetCommandPermissionLevel) && !locked());
 
         literalargumentbuilder.executes((context)-> listAllSettings(context.getSource())).
                 then(literal("list").

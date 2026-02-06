@@ -11,11 +11,14 @@ import carpet.utils.Messenger;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import me.lucko.fabric.api.permissions.v0.Options;
+import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -35,12 +38,17 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.IOException;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import static carpet.BotCapStorage.*;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 import static net.minecraft.commands.SharedSuggestionProvider.suggest;
@@ -51,6 +59,7 @@ public class PlayerCommand
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext commandBuildContext)
     {
         LiteralArgumentBuilder<CommandSourceStack> command = literal("player")
+                .requires(Permissions.require("carpet.player.root", 2))
                 .requires((player) -> CommandHelper.canUseCommand(player, CarpetSettings.commandPlayer))
                 .then(argument("player", StringArgumentType.word())
                         .suggests((c, b) -> suggest(getPlayerSuggestions(c.getSource()), b))
@@ -67,7 +76,7 @@ public class PlayerCommand
                                 .then(argument("slot", IntegerArgumentType.integer(1, 9))
                                         .executes(c -> manipulate(c, ap -> ap.setSlot(IntegerArgumentType.getInteger(c, "slot"))))))
                         .then(literal("kill").executes(PlayerCommand::kill))
-                        .then(literal("shadow"). executes(PlayerCommand::shadow))
+                        //.then(literal("shadow"). executes(PlayerCommand::shadow))
                         .then(literal("mount").executes(manipulation(ap -> ap.mount(true)))
                                 .then(literal("anything").executes(manipulation(ap -> ap.mount(false)))))
                         .then(literal("dismount").executes(manipulation(EntityPlayerActionPack::dismount)))
@@ -98,15 +107,22 @@ public class PlayerCommand
                                 .then(literal("left").executes(manipulation(ap -> ap.setStrafing(1))))
                                 .then(literal("right").executes(manipulation(ap -> ap.setStrafing(-1))))
                         ).then(literal("spawn").executes(PlayerCommand::spawn)
-                                .then(literal("in").requires((player) -> player.hasPermission(2))
-                                        .then(argument("gamemode", GameModeArgument.gameMode())
-                                        .executes(PlayerCommand::spawn)))
-                                .then(literal("at").then(argument("position", Vec3Argument.vec3()).executes(PlayerCommand::spawn)
+                                .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
+                                .then(literal("in").requires(Permissions.require("carpet.player.in", 2))
+                                        .then(argument("gamemode", GameModeArgument.gameMode()).executes(PlayerCommand::spawn)
+                                                .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))))
+                                .then(literal("at").requires(Permissions.require("carpet.player.at", 2))
+                                        .then(argument("position", Vec3Argument.vec3()).executes(PlayerCommand::spawn)
+                                                .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
                                         .then(literal("facing").then(argument("direction", RotationArgument.rotation()).executes(PlayerCommand::spawn)
-                                                .then(literal("in").then(argument("dimension", DimensionArgument.dimension()).executes(PlayerCommand::spawn)
-                                                        .then(literal("in").requires((player) -> player.hasPermission(2))
+                                                .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
+                                                .then(literal("in").requires(Permissions.require("carpet.player.in", 2))
+                                                        .then(argument("dimension", DimensionArgument.dimension()).requires(Permissions.require("carpet.player.at", 2)).executes(PlayerCommand::spawn)
+                                                                .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
+                                                        .then(literal("in").requires(Permissions.require("carpet.player.in", 2))
                                                                 .then(argument("gamemode", GameModeArgument.gameMode())
                                                                 .executes(PlayerCommand::spawn)
+                                                                        .then(argument("private", BoolArgumentType.bool()).executes(PlayerCommand::spawn))
                                                         )))
                                         )))
                                 ))
@@ -172,6 +188,15 @@ public class PlayerCommand
                 return true;
             }
         }
+
+        String playerName = context.getSource().getPlayer().getGameProfile().getName();
+        if (canManipulate(playerName, player.getGameProfile().getName())) return false;
+
+        if (!Permissions.check(context.getSource(), "carpet.ignorePrivateBot", 2)) {
+            Messenger.m(context.getSource(), "r Only the summoner can manipulate private bots");
+            return true;
+        }
+
         return false;
     }
 
@@ -217,6 +242,40 @@ public class PlayerCommand
             Messenger.m(context.getSource(), "r Whitelisted players can only be spawned by operators");
             return true;
         }
+
+        String filePath = "/root/LameDir/La1m1eSMP/PROXY/plugins/velocitywhitelist/whitelist.json";
+        try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                // Check if the line contains the nickname in the "name" field
+                if (line.toLowerCase().contains("\"name\": \"" + playerName.toLowerCase() + "\"")) {
+                    if (!context.getSource().isPlayer()) return false;
+                    Messenger.m(context.getSource(), "r Вы не можете спавнить других игроков!");
+                    return true; // Return true if the nickname is found
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Error: Unable to read the file at " + filePath);
+            e.printStackTrace();
+        }
+
+        CommandSourceStack source = context.getSource();
+
+        if(!source.isPlayer()) {
+            return false;
+        }
+
+        String summonerName = context.getSource().getPlayer().getGameProfile().getName();
+
+        if (!Permissions.check(source, "carpet.ignoreGlobalBotCap", 2) && isCapReached()) {
+            Messenger.m(source, "r You can't spawn more than ", "rb " + CarpetSettings.maxPlayerBotGlobalCap + " ", "r players globally");
+            return true;
+        }
+        if (!Permissions.check(source, "carpet.unlimitedBots", 2) && isCapReachedFor(summonerName, Options.get(source, "carpet.maxPlayerBotCap", CarpetSettings.maxPlayerBotCap, Integer::parseInt))) {
+            Messenger.m(source, "r You can't spawn more than ", "rb " + CarpetSettings.maxPlayerBotCap + " ", "r players");
+            return true;
+        }
+
         return false;
     }
 
@@ -262,6 +321,10 @@ public class PlayerCommand
                 () -> DimensionArgument.getDimension(context, "dimension").dimension(),
                 source.getLevel().dimension()
         );
+        boolean privateBot = getArgOrDefault(
+                () -> BoolArgumentType.getBool(context, "private"),
+                false
+        );
         GameType mode = GameType.CREATIVE;
         boolean flying = false;
         if (source.getEntity() instanceof ServerPlayer sender)
@@ -300,6 +363,7 @@ public class PlayerCommand
                     "Turn the server offline or the allowSpawningOfflinePlayers on to spawn non-existing players");
             return 0;
         };
+        increment(source.isPlayer() ? source.getPlayer().getGameProfile().getName() : null, playerName, privateBot);
         return 1;
     }
 

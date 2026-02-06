@@ -19,6 +19,7 @@ public class RuleCategory {
     public static final String TNT = "tnt";
     public static final String DISPENSER = "dispenser";
     public static final String SCARPET = "scarpet";
+    public static final String STONECUTTER = "stonecutter";
     /**
      * Rules with this {@link RuleCategory} will have a client-side
      * counterpart, so they can be set independently without the server

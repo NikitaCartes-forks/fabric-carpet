@@ -33,17 +33,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Optional;
 
-import static carpet.api.settings.RuleCategory.BUGFIX;
-import static carpet.api.settings.RuleCategory.COMMAND;
-import static carpet.api.settings.RuleCategory.CREATIVE;
-import static carpet.api.settings.RuleCategory.EXPERIMENTAL;
-import static carpet.api.settings.RuleCategory.FEATURE;
-import static carpet.api.settings.RuleCategory.OPTIMIZATION;
-import static carpet.api.settings.RuleCategory.SURVIVAL;
-import static carpet.api.settings.RuleCategory.TNT;
-import static carpet.api.settings.RuleCategory.DISPENSER;
-import static carpet.api.settings.RuleCategory.SCARPET;
-import static carpet.api.settings.RuleCategory.CLIENT;
+import static carpet.api.settings.RuleCategory.*;
 
 @SuppressWarnings({"CanBeFinal", "removal"}) // removal should be removed after migrating rules to the new system
 public class CarpetSettings
@@ -1034,4 +1024,33 @@ public class CarpetSettings
             category = {SURVIVAL, FEATURE}
     )
     public static FungusGrowthMode thickFungusGrowth = FungusGrowthMode.FALSE;
+
+    private static class MaxBotCapValidator extends Validator<Integer>
+    {
+        @Override
+        public Integer validate(CommandSourceStack source, CarpetRule<Integer> changingRule, Integer newValue, String userInput) {
+            return newValue >= 0 ? newValue : null;
+        }
+
+        @Override
+        public String description() { return "You must choose a value from 1 to 20M";}
+    }
+
+    @Rule(
+            options = {"2", "4"},
+            strict = false,
+            category = {STONECUTTER, FEATURE},
+            validate = MaxBotCapValidator.class,
+            desc = "Maximum amount of bots that can be spawned by a player"
+    )
+    public static int maxPlayerBotCap = 2;
+
+    @Rule(
+            options = {"2", "4", "8"},
+            strict = false,
+            category = {STONECUTTER, FEATURE},
+            validate = MaxBotCapValidator.class,
+            desc = "Maximum amount of bots on the server globally"
+    )
+    public static int maxPlayerBotGlobalCap = 4;
 }
