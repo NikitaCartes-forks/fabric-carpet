@@ -243,22 +243,6 @@ public class PlayerCommand
             return true;
         }
 
-        String filePath = "/root/LameDir/La1m1eSMP/PROXY/plugins/velocitywhitelist/whitelist.json";
-        try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                // Check if the line contains the nickname in the "name" field
-                if (line.toLowerCase().contains("\"name\": \"" + playerName.toLowerCase() + "\"")) {
-                    if (!context.getSource().isPlayer()) return false;
-                    Messenger.m(context.getSource(), "r Вы не можете спавнить других игроков!");
-                    return true; // Return true if the nickname is found
-                }
-            }
-        } catch (IOException e) {
-            System.out.println("Error: Unable to read the file at " + filePath);
-            e.printStackTrace();
-        }
-
         CommandSourceStack source = context.getSource();
 
         if(!source.isPlayer()) {
