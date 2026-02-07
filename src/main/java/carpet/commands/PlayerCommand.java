@@ -41,9 +41,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
-import java.io.BufferedReader;
-import java.io.FileReader;
-import java.io.IOException;
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -188,8 +185,8 @@ public class PlayerCommand
             }
         }
 
-        String playerName = context.getSource().getPlayer().getGameProfile().getName();
-        if (canManipulate(playerName, player.getGameProfile().getName())) return false;
+        String playerName = sender.nameAndId().name();
+        if (canManipulate(playerName, player.nameAndId().name())) return false;
 
         if (!Permissions.check(context.getSource(), "carpet.ignorePrivateBot", 2)) {
             Messenger.m(context.getSource(), "r Only the summoner can manipulate private bots");
@@ -266,7 +263,7 @@ public class PlayerCommand
             return false;
         }
 
-        String summonerName = context.getSource().getPlayer().getGameProfile().getName();
+        String summonerName = context.getSource().getPlayer().nameAndId().name();
 
         if (!Permissions.check(source, "carpet.ignoreGlobalBotCap", 2) && isCapReached()) {
             Messenger.m(source, "r You can't spawn more than ", "rb " + CarpetSettings.maxPlayerBotGlobalCap + " ", "r players globally");
@@ -365,7 +362,7 @@ public class PlayerCommand
                     "Turn the server offline or the allowSpawningOfflinePlayers on to spawn non-existing players");
             return 0;
         };
-        increment(source.isPlayer() ? source.getPlayer().getGameProfile().getName() : null, playerName, privateBot);
+        increment(source.isPlayer() ? source.getPlayer().nameAndId().name() : null, playerName, privateBot);
         return 1;
     }
 

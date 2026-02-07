@@ -202,8 +202,8 @@ public class EntityPlayerMPFake extends ServerPlayer
                 this.connection.onDisconnect(new DisconnectionDetails(reason));
             }));
         }
-        decrement(getGameProfile().getName());
-        ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(this.connection, this.server);
+        decrement(nameAndId().name());
+        ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(this.connection, this.level().getServer());
     }
 
     @Override
